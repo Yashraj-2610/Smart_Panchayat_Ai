@@ -19,11 +19,15 @@ from pathlib import Path
 
 
 def _normalize_database_url(url: str) -> str:
-    """Normalize database URL (Render provides postgres:// instead of postgresql://, Supabase needs SSL, and anchor SQLite paths)"""
+    """Normalize database URL for SQLAlchemy + Psycopg 3, Supabase SSL, and local SQLite paths."""
     if url.startswith("postgres://"):
-        url = url.replace("postgres://", "postgresql://", 1)
+        url = url.replace("postgres://", "postgresql+psycopg://", 1)
+    elif url.startswith("postgresql://"):
+        url = url.replace("postgresql://", "postgresql+psycopg://", 1)
+    elif url.startswith("postgresql+psycopg2://"):
+        url = url.replace("postgresql+psycopg2://", "postgresql+psycopg://", 1)
 
-    if url.startswith("postgresql://"):
+    if url.startswith("postgresql+psycopg://"):
         if ("supabase.co" in url or "supabase.com" in url) and "sslmode=" not in url:
             separator = "&" if "?" in url else "?"
             url = f"{url}{separator}sslmode=require"
@@ -50,8 +54,9 @@ def _build_engine(database_url: str):
         engine_config["connect_args"] = {"check_same_thread": False}
         engine_config["poolclass"] = NullPool
     else:
-        # PostgreSQL (Supabase / cloud free-tier friendly pool sizing)
+        # PostgreSQL (Supabase / cloud free-tier friendly pool sizing; disable prepared statements for poolers)
         engine_config.update({
+            "connect_args": {"prepare_threshold": None},
             "pool_pre_ping": True,  # Verify connections before using
             "pool_recycle": 1800,   # Recycle connections after 30 minutes
             "pool_size": 3,         # Conservative pool size for free-tier Postgres
