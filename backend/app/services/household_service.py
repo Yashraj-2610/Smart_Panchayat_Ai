@@ -1,7 +1,8 @@
+from typing import Optional, List
 import uuid
 from sqlalchemy.orm import Session
-from ..models.household import Household
-from ..models.family_member import FamilyMember
+from ..models.household import Household, HouseholdType
+from ..models.family_member import FamilyMember, Gender, EducationLevel
 from ..models.ward import Ward
 from ..api.schemas import HouseholdCreate, HouseholdUpdate, FamilyMemberCreate
 from fastapi import HTTPException, status
@@ -12,7 +13,7 @@ class HouseholdService:
         return f"HH-W{ward_number}-{uuid.uuid4().hex[:6].upper()}"
 
     @staticmethod
-    def create_household(db: Session, household_in: HouseholdCreate) -> Household:
+    def create_household(db: Session, household_in: HouseholdCreate, owner_user_id: Optional[int] = None) -> Household:
         # Verify ward exists
         ward = db.query(Ward).filter(Ward.id == household_in.ward_id).first()
         if not ward:
@@ -24,16 +25,27 @@ class HouseholdService:
         # Generate unique Household ID
         hh_id = HouseholdService.generate_household_id(ward.ward_number)
 
+        try:
+            head_gender_enum = Gender(household_in.head_gender.strip().title())
+        except (ValueError, AttributeError):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Invalid head_gender '{household_in.head_gender}'. Must be Male, Female, or Other."
+            )
+
+        hh_type_enum = HouseholdType(household_in.household_type.value)
+
         db_household = Household(
             household_id=hh_id,
             head_name=household_in.head_name,
             head_age=household_in.head_age,
-            head_gender=household_in.head_gender,
+            head_gender=head_gender_enum.value,
             head_occupation=household_in.head_occupation,
             contact_number=household_in.contact_number,
             address=household_in.address,
             ward_id=household_in.ward_id,
-            household_type=household_in.household_type,
+            owner_user_id=owner_user_id,
+            household_type=hh_type_enum,
             annual_income=household_in.annual_income,
             ration_card_number=household_in.ration_card_number,
             total_members=1 # Head counts as 1 initially
@@ -47,7 +59,7 @@ class HouseholdService:
             household_id=db_household.id,
             full_name=household_in.head_name,
             age=household_in.head_age,
-            gender=household_in.head_gender,
+            gender=head_gender_enum,
             relation_to_head="Self (Head)",
             occupation=household_in.head_occupation,
             is_employed=True if household_in.head_occupation else False
@@ -84,11 +96,11 @@ class HouseholdService:
             household_id=household_id,
             full_name=member_in.full_name,
             age=member_in.age,
-            gender=member_in.gender,
+            gender=Gender(member_in.gender.value),
             relation_to_head=member_in.relation_to_head,
             date_of_birth=member_in.date_of_birth,
             aadhar_number=member_in.aadhar_number,
-            education_level=member_in.education_level,
+            education_level=EducationLevel(member_in.education_level.value) if member_in.education_level else None,
             occupation=member_in.occupation,
             is_employed=member_in.is_employed,
             is_student=member_in.is_student,
@@ -124,3 +136,7 @@ class HouseholdService:
     @staticmethod
     def list_household_members(db: Session, household_id: int):
         return db.query(FamilyMember).filter(FamilyMember.household_id == household_id).all()
+
+    @staticmethod
+    def get_households_by_owner(db: Session, owner_user_id: int) -> List[Household]:
+        return db.query(Household).filter(Household.owner_user_id == owner_user_id).all()

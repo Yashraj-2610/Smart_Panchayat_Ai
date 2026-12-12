@@ -8,7 +8,7 @@ services:
       - "8000:8000"
     environment:
       - DATABASE_URL=sqlite:///./backend/smart_panchayat.db
-      - SECRET_KEY=${SECRET_KEY:-smart-panchayat-secret-key-2026}
+      - SECRET_KEY=${SECRET_KEY:?Set SECRET_KEY in environment}
       - VILLAGE_NAME=Alandi Gram Panchayat
       - DISTRICT=Pune
       - STATE=Maharashtra

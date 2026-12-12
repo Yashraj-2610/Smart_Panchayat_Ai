@@ -95,7 +95,7 @@ def test_sarpanch(db_session: Session) -> User:
     user = User(
         username="testsarpanch",
         email="sarpanch@test.gov.in",
-        hashed_password=hash_password("sarpanch123"),
+        hashed_password=hash_password("test-sarpanch-pass"),
         full_name="Test Sarpanch",
         role=UserRole.SARPANCH,
         phone_number="+919876543211",
@@ -125,7 +125,7 @@ def sarpanch_headers(client: TestClient, test_sarpanch: User) -> dict:
     """Get authentication headers for sarpanch user"""
     response = client.post(
         "/api/v1/auth/login",
-        json={"username_or_email": test_sarpanch.username, "password": "sarpanch123"}
+        json={"username_or_email": test_sarpanch.username, "password": "test-sarpanch-pass"}
     )
     assert response.status_code == 200
     token = response.json()["access_token"]

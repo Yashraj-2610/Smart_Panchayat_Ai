@@ -5,11 +5,16 @@ Run this after starting the server for the first time
 """
 import sys
 import os
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from app.core.database import SessionLocal, engine, Base
-from app.models.ward import Ward
-from app.services.rag_service import RAGService
+if "backend.app.core.database" in sys.modules:
+    from backend.app.core.database import SessionLocal, engine, Base
+    from backend.app.models.ward import Ward
+    from backend.app.services.rag_service import RAGService
+else:
+    sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+    from app.core.database import SessionLocal, engine, Base
+    from app.models.ward import Ward
+    from app.services.rag_service import RAGService
 
 def init_db():
     # Create all tables
@@ -36,14 +41,14 @@ def init_db():
                 db.add(ward)
 
             db.commit()
-            print(f"✓ Seeded {len(wards_data)} wards")
+            print(f"[OK] Seeded {len(wards_data)} wards")
         else:
             print(f"Wards already exist ({existing_wards} wards)")
 
         # Seed Government Schemes
         print("Seeding government schemes...")
         RAGService.seed_schemes(db)
-        print("✓ Government schemes seeded")
+        print("[OK] Government schemes seeded")
 
         print("\nDatabase initialization complete!")
         print(f"Total Wards: {db.query(Ward).count()}")

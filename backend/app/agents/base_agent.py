@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from typing import Dict, Any, List
 from sqlalchemy.orm import Session
-from datetime import datetime
+from datetime import datetime, timedelta
 
 class BaseAgent(ABC):
     """
@@ -69,7 +69,7 @@ class BaseAgent(ABC):
         """
         Get trend data for a specific issue category over time
         """
-        from sqlalchemy import func, text
+        from sqlalchemy import func
         from ..models.issue import Issue, IssueCategory
 
         # Map category string to enum
@@ -84,13 +84,19 @@ class BaseAgent(ABC):
         }
 
         cat_enum = category_map.get(category.lower())
+        if cat_enum is None:
+            return {
+                "period_days": days,
+                "new_issues_in_period": 0,
+                "average_per_week": 0
+            }
 
-        # Get count of issues created in recent time
-        recent_cutoff = text(f"datetime('now', '-{days} days')")
+        # Portable cutoff timestamp (works on both SQLite and PostgreSQL)
+        recent_cutoff = datetime.utcnow() - timedelta(days=days)
 
         issue_count = db.query(func.count(Issue.id)).filter(
             Issue.category == cat_enum,
-            Issue.created_at >= func.datetime('now', f'-{days} days')
+            Issue.created_at >= recent_cutoff
         ).scalar() or 0
 
         return {

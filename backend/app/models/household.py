@@ -21,6 +21,7 @@ class Household(Base):
     contact_number = Column(String(15))
     address = Column(String(500))
     ward_id = Column(Integer, ForeignKey("wards.id"), nullable=False)
+    owner_user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
     household_type = Column(Enum(HouseholdType), default=HouseholdType.APL)
     total_members = Column(Integer, default=0)
     annual_income = Column(Float)
@@ -30,5 +31,6 @@ class Household(Base):
 
     # Relationships
     ward = relationship("Ward", back_populates="households")
+    owner = relationship("User")
     members = relationship("FamilyMember", back_populates="household", cascade="all, delete-orphan")
     issues = relationship("Issue", back_populates="household")

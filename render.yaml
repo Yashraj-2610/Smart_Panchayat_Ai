@@ -1,25 +1,28 @@
-databases:
-  - name: panchayat-db
-    databaseName: smart_panchayat
-    user: panchayat_user
-    region: singapore
-    plan: free
 services:
   - type: web
-    name: panchayat-unified
-    env: python
+    name: panchayat-backend
+    runtime: python
     region: singapore
     plan: free
-    buildCommand: pip install -r requirements.txt
-    startCommand: streamlit run frontend/app.py --server.port $PORT --server.address 0.0.0.0 --server.headless true
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
     envVars:
       - key: DATABASE_URL
-        fromDatabase:
-          name: panchayat-db
-          property: connectionString
+        sync: false
       - key: SECRET_KEY
         generateValue: true
+      - key: SEED_API_KEY
+        generateValue: true
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "False"
+      - key: ALLOWED_ORIGINS
+        value: "*"
       - key: VILLAGE_NAME
         value: Alandi Gram Panchayat
-      - key: API_BASE_URL
-        value: https://panchayat-unified.onrender.com
+      - key: DISTRICT
+        value: Pune
+      - key: STATE
+        value: Maharashtra

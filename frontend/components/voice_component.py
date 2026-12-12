@@ -2,8 +2,7 @@
 # Ready to integrate with gTTS / speech_recognition libraries
 
 import streamlit as st
-
-API_BASE_URL = st.secrets.get("API_BASE_URL", "http://localhost:8000/api/v1")
+from utils import API_BASE_URL
 
 def render_voice_input():
     """Voice input for issue reporting (speech-to-text placeholder)"""

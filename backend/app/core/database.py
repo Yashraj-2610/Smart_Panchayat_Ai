@@ -14,10 +14,25 @@ from .config import settings
 logger = logging.getLogger(__name__)
 
 
+import os
+from pathlib import Path
+
+
 def _normalize_database_url(url: str) -> str:
-    """Normalize database URL (Render provides postgres:// instead of postgresql://)"""
+    """Normalize database URL (Render provides postgres:// instead of postgresql://, Supabase needs SSL, and anchor SQLite paths)"""
     if url.startswith("postgres://"):
         url = url.replace("postgres://", "postgresql://", 1)
+
+    if url.startswith("postgresql://"):
+        if ("supabase.co" in url or "supabase.com" in url) and "sslmode=" not in url:
+            separator = "&" if "?" in url else "?"
+            url = f"{url}{separator}sslmode=require"
+    elif url.startswith("sqlite:///") and not url.startswith("sqlite:///:memory:"):
+        db_path_str = url.replace("sqlite:///", "")
+        if not os.path.isabs(db_path_str):
+            root_dir = Path(__file__).resolve().parent.parent.parent.parent
+            abs_db = (root_dir / db_path_str.lstrip("./")).resolve()
+            url = f"sqlite:///{abs_db.as_posix()}"
     return url
 
 
@@ -35,12 +50,12 @@ def _build_engine(database_url: str):
         engine_config["connect_args"] = {"check_same_thread": False}
         engine_config["poolclass"] = NullPool
     else:
-        # PostgreSQL/MySQL: connection pooling
+        # PostgreSQL (Supabase / cloud free-tier friendly pool sizing)
         engine_config.update({
             "pool_pre_ping": True,  # Verify connections before using
-            "pool_recycle": 3600,   # Recycle connections after 1 hour
-            "pool_size": 10,        # Connection pool size
-            "max_overflow": 20,     # Max connections beyond pool_size
+            "pool_recycle": 1800,   # Recycle connections after 30 minutes
+            "pool_size": 3,         # Conservative pool size for free-tier Postgres
+            "max_overflow": 5,      # Max connections beyond pool_size
             "pool_timeout": 30,     # Timeout for getting connection
             "poolclass": QueuePool,
         })

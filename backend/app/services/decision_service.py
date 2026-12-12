@@ -1,7 +1,7 @@
 import uuid
 from typing import Dict, Any, List
 from sqlalchemy.orm import Session
-from ..models.issue import Issue, IssuePriority
+from ..models.issue import Issue, IssuePriority, IssueStatus
 from ..models.household import Household
 from ..models.recommendation import AIRecommendation, RecommendationStatus
 from ..agents.orchestrator import MultiAgentOrchestrator
@@ -21,7 +21,9 @@ class DecisionSupportService:
         analysis = orchestrator.run_analysis(db)
 
         # Get all unresolved issues
-        issues = db.query(Issue).filter(Issue.status.in_(["Submitted", "Under Review"])).all()
+        issues = db.query(Issue).filter(
+            Issue.status.in_([IssueStatus.SUBMITTED, IssueStatus.UNDER_REVIEW])
+        ).all()
         created_recs = []
 
         for issue in issues:

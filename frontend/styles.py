@@ -102,7 +102,7 @@ def apply_professional_styles():
         /* Remove Streamlit branding */
         #MainMenu {visibility: hidden;}
         footer {visibility: hidden;}
-        header {visibility: hidden;}
+        header[data-testid="stHeader"] {background: transparent;}
 
         /* Clean typography */
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');

@@ -2,11 +2,51 @@
 Enhanced utility functions for Streamlit frontends
 Includes authentication, RBAC, retry logic, caching, and privacy helpers
 """
+import os
 import streamlit as st
 import requests
 import time
 from functools import wraps
 from typing import Optional, Dict, Any
+
+def get_api_base_url() -> str:
+    """Resolve API base URL from Streamlit secrets or environment variable."""
+    url = None
+    try:
+        if "API_BASE_URL" in st.secrets:
+            url = st.secrets["API_BASE_URL"]
+    except Exception:
+        pass
+
+    if not url:
+        url = os.getenv("API_BASE_URL", "http://localhost:8000/api/v1")
+
+    url = str(url).strip().rstrip("/")
+    if not url.startswith(("http://", "https://")):
+        scheme = "http://" if url.startswith(("localhost", "127.0.0.1")) else "https://"
+        url = f"{scheme}{url}"
+    if not url.endswith("/api/v1"):
+        url = f"{url}/api/v1"
+    return url
+
+
+# Base URL for API
+API_BASE_URL = get_api_base_url()
+
+
+def display_success(msg: str):
+    """Display styled success message"""
+    return st.success(msg)
+
+
+def display_warning(msg: str):
+    """Display styled warning message"""
+    return st.warning(msg)
+
+
+def display_info(msg: str):
+    """Display styled info message"""
+    return st.info(msg)
 
 
 def get_auth_headers() -> Dict[str, str]:
@@ -69,7 +109,7 @@ def fetch_api_cached(base_url: str, endpoint: str) -> Optional[Dict[Any, Any]]:
 
 
 @retry_with_backoff(max_retries=3)
-def fetch_api(base_url: str, endpoint: str, timeout: int = 12) -> Optional[Dict[Any, Any]]:
+def fetch_api(base_url: str, endpoint: str, timeout: int = 40) -> Optional[Dict[Any, Any]]:
     """
     Fetch data from API with authentication token and retry logic
     """
@@ -110,7 +150,7 @@ def fetch_api(base_url: str, endpoint: str, timeout: int = 12) -> Optional[Dict[
 
 
 @retry_with_backoff(max_retries=2)
-def post_api(base_url: str, endpoint: str, data: Dict, timeout: int = 15) -> Optional[Dict[Any, Any]]:
+def post_api(base_url: str, endpoint: str, data: Dict, timeout: int = 45) -> Optional[Dict[Any, Any]]:
     """
     POST data to API with authentication token and retry logic
     """
@@ -196,8 +236,7 @@ def render_auth_sidebar(base_url: str):
                     else:
                         st.error("Invalid credentials")
 
-            st.caption("Demo Accounts:")
-            st.code("Sarpanch: sarpanch / sarpanch123\nAdmin: admin / admin123\nFamily: resident / resident123")
+            st.caption("Sign in with your assigned Gram Panchayat or Citizen account.")
 
 
 def render_privacy_badge():

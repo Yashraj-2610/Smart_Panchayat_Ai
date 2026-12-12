@@ -28,7 +28,8 @@ from ..schemas import (
     UserResponse,
     LoginRequest,
     TokenResponse,
-    AuditLogResponse
+    AuditLogResponse,
+    UserRole as SchemaUserRole
 )
 
 router = APIRouter()
@@ -41,9 +42,16 @@ def register(
     db: Session = Depends(get_db)
 ):
     """
-    Register a new user (Family Head, Sarpanch, Panchayat Admin)
-    Returns JWT token and user profile
+    Register a new citizen account (Family Head only).
+    Privileged roles (Sarpanch, Panchayat Admin, System Admin) cannot be self-assigned.
+    Returns JWT token and user profile.
     """
+    if user_in.role != SchemaUserRole.FAMILY_HEAD:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Public registration is restricted to Family Head accounts only."
+        )
+
     # Check if username or email already exists
     existing_user = db.query(User).filter(
         (User.username == user_in.username.strip().lower()) |
@@ -70,7 +78,7 @@ def register(
         email=user_in.email.strip().lower(),
         hashed_password=hashed_pwd,
         full_name=user_in.full_name.strip(),
-        role=user_in.role,
+        role=UserRole.FAMILY_HEAD,
         phone_number=user_in.phone_number,
         preferred_language=user_in.preferred_language,
         is_active=True,

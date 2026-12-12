@@ -51,6 +51,7 @@ class Settings(BaseSettings):
     # Deployment
     ENVIRONMENT: str = os.getenv("ENVIRONMENT", "development")
     DEBUG: bool = os.getenv("DEBUG", "True").lower() == "true"
+    SEED_API_KEY: str = os.getenv("SEED_API_KEY", "")
 
     class Config:
         case_sensitive = True

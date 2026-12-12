@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Header
 from sqlalchemy.orm import Session
 from typing import List, Dict, Any, Optional
+from datetime import datetime
 from ...core.database import get_db
 from ...core.auth_deps import get_optional_user, require_roles
 from ...models.user import User, UserRole
@@ -14,7 +15,9 @@ from ...services.decision_service import DecisionSupportService
 from ...agents.orchestrator import MultiAgentOrchestrator
 from ...models.ward import Ward
 
-router = APIRouter()
+router = APIRouter(
+    dependencies=[Depends(require_roles([UserRole.SARPANCH, UserRole.PANCHAYAT_ADMIN, UserRole.SYSTEM_ADMIN]))]
+)
 
 @router.get("/dashboard/overview")
 def get_dashboard_overview(db: Session = Depends(get_db)) -> Dict[str, Any]:
@@ -33,7 +36,7 @@ def get_dashboard_overview(db: Session = Depends(get_db)) -> Dict[str, Any]:
         "population_summary": population_stats,
         "issue_statistics": issue_stats,
         "ward_summary": ward_stats,
-        "last_updated": "2026-09-04"
+        "last_updated": datetime.utcnow().strftime("%Y-%m-%d")
     }
 
 @router.get("/analytics/population", response_model=PopulationAnalytics)
@@ -106,7 +109,7 @@ def generate_panchayat_report(db: Session = Depends(get_db)) -> Dict[str, Any]:
 
     return {
         "report_title": "Gram Panchayat Development Report",
-        "generated_on": "2026-09-04",
+        "generated_on": datetime.utcnow().strftime("%Y-%m-%d"),
         "village": "Alandi Gram Panchayat",
         "population_statistics": population,
         "issue_statistics": issues,

@@ -3,7 +3,7 @@ Database Initialization Module
 Seeds wards, government schemes, and default users into the database
 Includes health check and stats reporting
 """
-from .core.database import SessionLocal, engine, Base, get_database_health, get_database_stats
+from .core.database import SessionLocal, engine, Base, check_database_health, get_database_stats
 from .models.ward import Ward
 from .models.user import User, UserRole
 from .core.security import hash_password
@@ -22,9 +22,9 @@ def init_db():
 
     try:
         # Health check
-        health = get_database_health()
+        health = check_database_health()
         if health["connected"]:
-            logger.info(f"✓ Database connected ({health.get('tables', [])})")
+            logger.info(f"[OK] Database connected ({health.get('tables', [])})")
         else:
             logger.error(f"Database health check failed: {health.get('error')}")
             raise Exception(f"Cannot connect to database: {health.get('error')}")
@@ -47,14 +47,14 @@ def init_db():
                 db.add(ward)
 
             db.commit()
-            logger.info(f"✓ Seeded {len(wards_data)} wards")
+            logger.info(f"[OK] Seeded {len(wards_data)} wards")
         else:
             logger.info(f"Wards already exist ({existing_wards} wards)")
 
         # Seed Government Schemes
         logger.info("Seeding government schemes...")
         RAGService.seed_schemes(db)
-        logger.info("✓ Government schemes seeded")
+        logger.info("[OK] Government schemes seeded")
 
         # Log statistics
         stats = get_database_stats()

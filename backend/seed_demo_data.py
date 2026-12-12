@@ -10,15 +10,28 @@ Populates realistic village data for demonstration:
 import sys
 import os
 import random
-sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-from app.core.database import SessionLocal, engine, Base
-from app.models.ward import Ward
-from app.models.household import Household, HouseholdType
-from app.models.family_member import FamilyMember, Gender, EducationLevel
-from app.models.issue import Issue, IssueCategory, IssueStatus, IssuePriority
-from app.services.rag_service import RAGService
-from app.services.decision_service import DecisionSupportService
+if "backend.app.core.database" in sys.modules:
+    from backend.app.core.database import SessionLocal, engine, Base
+    from backend.app.models.user import User
+    from backend.app.models.ward import Ward
+    from backend.app.models.household import Household, HouseholdType
+    from backend.app.models.family_member import FamilyMember, Gender, EducationLevel
+    from backend.app.models.issue import Issue, IssueCategory, IssueStatus, IssuePriority
+    from backend.app.models.recommendation import AIRecommendation
+    from backend.app.services.rag_service import RAGService
+    from backend.app.services.decision_service import DecisionSupportService
+else:
+    sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+    from app.core.database import SessionLocal, engine, Base
+    from app.models.user import User
+    from app.models.ward import Ward
+    from app.models.household import Household, HouseholdType
+    from app.models.family_member import FamilyMember, Gender, EducationLevel
+    from app.models.issue import Issue, IssueCategory, IssueStatus, IssuePriority
+    from app.models.recommendation import AIRecommendation
+    from app.services.rag_service import RAGService
+    from app.services.decision_service import DecisionSupportService
 
 FIRST_NAMES_MALE = ["Ramesh", "Suresh", "Ganesh", "Santosh", "Vijay", "Anil", "Prakash", "Sachin", "Rahul", "Dattatray", "Tukaram", "Pandurang"]
 FIRST_NAMES_FEMALE = ["Sunita", "Savita", "Anita", "Shobha", "Pooja", "Laxmi", "Asha", "Mangal", "Suman", "Rani", "Rekha", "Usha"]
@@ -45,6 +58,7 @@ def generate_demo_data():
 
     try:
         print("Clearing old demo data...")
+        db.query(AIRecommendation).delete()
         db.query(FamilyMember).delete()
         db.query(Issue).delete()
         db.query(Household).delete()
@@ -66,6 +80,7 @@ def generate_demo_data():
         RAGService.seed_schemes(db)
 
         print("3. Generating Households & Family Members...")
+        resident_user = db.query(User).filter(User.username == "resident").first()
         households = []
         member_id_counter = 1000
 
@@ -89,6 +104,7 @@ def generate_demo_data():
                 contact_number=f"+91{random.randint(7000000000, 9999999999)}",
                 address=f"House No. {random.randint(1, 200)}, Near {random.choice(['Temple', 'School', 'Chowk', 'Gram Panchayat', 'Water Tank'])}, Ward {ward.ward_number}",
                 ward_id=ward.id,
+                owner_user_id=resident_user.id if (i == 1 and resident_user) else None,
                 household_type=hh_type,
                 annual_income=random.randint(30000, 150000),
                 ration_card_number=f"RC-MH-{random.randint(100000, 999999)}",
@@ -166,15 +182,19 @@ def generate_demo_data():
             households.append(hh)
 
         db.commit()
-        print(f"✓ Generated {len(households)} Households and {db.query(FamilyMember).count()} Members across 6 Wards")
+        print(f"[OK] Generated {len(households)} Households and {db.query(FamilyMember).count()} Members across 6 Wards")
 
         print("4. Generating Sample Village Issues...")
         for cat, title, desc, affected, prio in SAMPLE_ISSUES:
             hh = random.choice(households)
+            try:
+                cat_enum = IssueCategory(cat)
+            except ValueError:
+                cat_enum = IssueCategory.OTHER
             issue = Issue(
                 issue_id=f"{cat[:3].upper()}-{random.randint(1000, 9999)}",
                 household_id=hh.id,
-                category=getattr(IssueCategory, cat.upper().replace(" & ", "_").replace(" ", "_"), IssueCategory.OTHER),
+                category=cat_enum,
                 title=title,
                 description=desc,
                 status=IssueStatus.SUBMITTED,
@@ -184,14 +204,14 @@ def generate_demo_data():
             )
             db.add(issue)
         db.commit()
-        print(f"✓ Created {len(SAMPLE_ISSUES)} Village Issues")
+        print(f"[OK] Created {len(SAMPLE_ISSUES)} Village Issues")
 
         print("5. Generating AI Decision Recommendations...")
         recs = DecisionSupportService.generate_recommendations_for_all_issues(db)
-        print(f"✓ Generated {len(recs)} AI Recommendations with explainable evidence and RAG schemes")
+        print(f"[OK] Generated {len(recs)} AI Recommendations with explainable evidence and RAG schemes")
 
         print("\n=======================================================")
-        print("🎉 SYNTHETIC DEMO DATA GENERATION COMPLETED SUCCESSFULLY!")
+        print("[SUCCESS] SYNTHETIC DEMO DATA GENERATION COMPLETED SUCCESSFULLY!")
         print("=======================================================")
 
     except Exception as e:

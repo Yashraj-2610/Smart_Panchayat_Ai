@@ -69,8 +69,10 @@ dmypy.json
 .coverage
 htmlcov/
 
-# Temporary files
+# Temporary files and backups
 *.tmp
 *.bak
+*.zip
+backups/
 *.swp
 *~

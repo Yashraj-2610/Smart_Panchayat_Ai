@@ -15,16 +15,17 @@ from utils import (
     display_info
 )
 from shared_login import show_login_interface
-)
+from styles import apply_professional_styles
 
 # Configuration - Support environment variables for deployment
-API_BASE_URL = os.getenv("API_BASE_URL", "http://localhost:8000/api/v1")
+from utils import API_BASE_URL
 
 st.set_page_config(
     page_title="Smart Panchayat - Sarpanch & Admin Dashboard",
     page_icon="🏛️",
     layout="wide"
 )
+apply_professional_styles()
 
 # Sidebar
 st.sidebar.title("🏛️ Gram Panchayat Portal")
@@ -52,6 +53,24 @@ menu = st.sidebar.radio("Navigation", [
 ])
 
 # Privacy Banner
+st.markdown("""
+<div style="background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 50%, #3B82F6 100%); padding: 22px 28px; border-radius: 16px; color: white; margin-bottom: 20px; box-shadow: 0 10px 25px -5px rgba(37,99,235,0.25);">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+        <div>
+            <div style="display: inline-block; background: rgba(255,255,255,0.2); padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 6px;">
+                🏛️ Decision Support System
+            </div>
+            <h1 style="color: white; margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.5px;">Alandi Gram Panchayat</h1>
+            <p style="color: rgba(255,255,255,0.85); margin: 4px 0 0 0; font-size: 13px;">District Pune, Maharashtra • AI-Driven Smart Village Governance</p>
+        </div>
+        <div style="text-align: right; background: rgba(255,255,255,0.12); padding: 10px 16px; border-radius: 12px; backdrop-filter: blur(8px);">
+            <div style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.85;">System Status</div>
+            <div style="font-size: 15px; font-weight: 700; color: #34D399;">● Online & Secured</div>
+            <div style="font-size: 10px; opacity: 0.85; margin-top: 1px;">AES-256 PII Protection</div>
+        </div>
+    </div>
+</div>
+""", unsafe_allow_html=True)
 render_privacy_badge()
 
 user_role = get_current_user_role()
@@ -61,6 +80,10 @@ elif is_authenticated():
     st.sidebar.info(f"ℹ️ Signed in as `{user_role}` (Resident View)")
 else:
     st.sidebar.warning("⚠️ Public / Guest Mode (Sign in for administrative actions)")
+
+if not is_authenticated() or user_role not in ["Sarpanch", "Panchayat Admin", "System Admin"]:
+    st.warning("🔒 Administrative access required. Please sign in as Sarpanch or Panchayat Admin in the sidebar.")
+    st.stop()
 
 # =============================================================
 # 1. OVERVIEW DASHBOARD

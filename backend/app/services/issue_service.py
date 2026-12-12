@@ -1,6 +1,6 @@
 import uuid
 from sqlalchemy.orm import Session
-from ..models.issue import Issue, IssueStatus, IssuePriority
+from ..models.issue import Issue, IssueCategory, IssueStatus, IssuePriority
 from ..models.household import Household
 from ..api.schemas import IssueCreate
 from fastapi import HTTPException
@@ -19,7 +19,7 @@ class IssueService:
 
         # Determine default priority based on category
         priority = IssuePriority.MEDIUM
-        if issue_in.category in ["Water", "Health"]:
+        if issue_in.category.value in ["Water", "Health"]:
             priority = IssuePriority.HIGH
         elif issue_in.affected_count and issue_in.affected_count > 10:
             priority = IssuePriority.HIGH
@@ -27,7 +27,7 @@ class IssueService:
         issue = Issue(
             issue_id=IssueService.generate_issue_id(issue_in.category.value),
             household_id=household_id,
-            category=issue_in.category,
+            category=IssueCategory(issue_in.category.value),
             title=issue_in.title,
             description=issue_in.description,
             status=IssueStatus.SUBMITTED,
@@ -51,7 +51,14 @@ class IssueService:
 
     @staticmethod
     def get_issues_by_category(db: Session, category: str):
-        return db.query(Issue).filter(Issue.category == category).all()
+        cat_enum = None
+        for member in IssueCategory:
+            if member.value.lower() == category.strip().lower() or member.name.lower() == category.strip().lower():
+                cat_enum = member
+                break
+        if not cat_enum:
+            raise HTTPException(status_code=400, detail=f"Invalid issue category: {category}")
+        return db.query(Issue).filter(Issue.category == cat_enum).all()
 
     @staticmethod
     def update_issue_status(db: Session, issue_id: int, new_status: IssueStatus):

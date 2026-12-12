@@ -4,9 +4,7 @@
 import streamlit as st
 import pandas as pd
 import plotly.express as px
-from utils import fetch_api, post_api
-
-API_BASE_URL = st.secrets.get("API_BASE_URL", "http://localhost:8000/api/v1")
+from utils import API_BASE_URL, fetch_api, post_api
 
 def render_ward_map():
     """Interactive ward-level map with issue density overlay"""

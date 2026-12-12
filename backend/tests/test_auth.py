@@ -51,6 +51,7 @@ def test_duplicate_registration(client):
 
     # Duplicate email
     user_data["username"] = "differentuser"
+    user_data["email"] = "duplicate@example.com"
     response = client.post("/api/v1/auth/register", json=user_data)
     assert response.status_code == 400
     assert "already registered" in response.json()["detail"]

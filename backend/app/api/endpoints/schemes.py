@@ -1,9 +1,11 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from typing import List
 from ...core.database import get_db
+from ...core.auth_deps import require_roles
+from ...models.user import User, UserRole
 from ...api.schemas import SchemeResponse
-from ...models.scheme import Scheme
+from ...models.scheme import Scheme, SchemeCategory
 from ...services.rag_service import RAGService
 
 router = APIRouter()
@@ -16,7 +18,14 @@ def list_schemes(skip: int = 0, limit: int = 50, db: Session = Depends(get_db)):
 @router.get("/category/{category}", response_model=List[SchemeResponse])
 def get_schemes_by_category(category: str, db: Session = Depends(get_db)):
     """Get schemes by category (Health, Water, Education, etc.)"""
-    return db.query(Scheme).filter(Scheme.category == category).all()
+    cat_enum = None
+    for member in SchemeCategory:
+        if member.value.lower() == category.strip().lower() or member.name.lower() == category.strip().lower():
+            cat_enum = member
+            break
+    if not cat_enum:
+        raise HTTPException(status_code=400, detail=f"Invalid scheme category: {category}")
+    return db.query(Scheme).filter(Scheme.category == cat_enum).all()
 
 @router.get("/search")
 def search_schemes(
@@ -36,7 +45,10 @@ def search_schemes(
     }
 
 @router.post("/seed")
-def seed_schemes_database(db: Session = Depends(get_db)):
-    """Seed the database with standard government schemes"""
+def seed_schemes_database(
+    current_user: User = Depends(require_roles([UserRole.SARPANCH, UserRole.PANCHAYAT_ADMIN, UserRole.SYSTEM_ADMIN])),
+    db: Session = Depends(get_db)
+):
+    """Seed the database with standard government schemes (Admin/Sarpanch only)"""
     RAGService.seed_schemes(db)
     return {"message": "Government schemes database seeded successfully"}

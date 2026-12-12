@@ -89,8 +89,6 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             "/openapi.json",
             "/api/v1/auth/login",
             "/api/v1/auth/register",
-            "/seed-database",
-            "/seed-demo-data",
         }
 
     async def dispatch(self, request: Request, call_next):
@@ -125,6 +123,7 @@ def add_error_handlers(app):
         return JSONResponse(
             status_code=exc.status_code,
             content={
+                "detail": exc.detail,
                 "error": exc.detail,
                 "status_code": exc.status_code,
                 "path": request.url.path,

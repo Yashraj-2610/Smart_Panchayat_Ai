@@ -11,15 +11,17 @@ from utils import (
     display_info
 )
 from shared_login import show_login_interface
+from styles import apply_professional_styles
 
 # Configuration - Support environment variables for deployment
-API_BASE_URL = os.getenv("API_BASE_URL", "http://localhost:8000/api/v1")
+from utils import API_BASE_URL
 
 st.set_page_config(
     page_title="Smart Panchayat - Family Portal",
     page_icon="🏡",
     layout="wide"
 )
+apply_professional_styles()
 
 # Multilingual labels
 LABELS = {
@@ -135,7 +137,30 @@ st.title(f"🏡 {get_label('title', lang)}")
 st.caption(f"📍 {get_label('subtitle', lang)}")
 
 # Privacy Notice
+st.markdown("""
+<div style="background: linear-gradient(135deg, #065F46 0%, #059669 50%, #10B981 100%); padding: 22px 28px; border-radius: 16px; color: white; margin-bottom: 20px; box-shadow: 0 10px 25px -5px rgba(16,185,129,0.25);">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+        <div>
+            <div style="display: inline-block; background: rgba(255,255,255,0.2); padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 6px;">
+                🏡 Citizen & Family Portal
+            </div>
+            <h1 style="color: white; margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.5px;">Alandi Gram Panchayat</h1>
+            <p style="color: rgba(255,255,255,0.85); margin: 4px 0 0 0; font-size: 13px;">Household Registration • Public Grievances • Scheme Matching</p>
+        </div>
+        <div style="text-align: right; background: rgba(255,255,255,0.12); padding: 10px 16px; border-radius: 12px; backdrop-filter: blur(8px);">
+            <div style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.85;">Citizen Services</div>
+            <div style="font-size: 15px; font-weight: 700; color: #FBBF24;">● Active & Protected</div>
+            <div style="font-size: 10px; opacity: 0.85; margin-top: 1px;">Aadhaar Data Masked</div>
+        </div>
+    </div>
+</div>
+""", unsafe_allow_html=True)
 render_privacy_badge()
+if is_authenticated() and not st.session_state.get("household_id"):
+    my_households = fetch_api(API_BASE_URL, "household/my")
+    if isinstance(my_households, list) and my_households:
+        st.session_state["household_id"] = my_households[0]["id"]
+        st.session_state["household_code"] = my_households[0]["household_id"]
 
 # Tabs
 tab1, tab2, tab3, tab4, tab5 = st.tabs([
@@ -151,6 +176,8 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs([
 # -------------------------------------------------------------
 with tab1:
     st.subheader(f"🏠 {get_label('household_reg', lang)}")
+    if not is_authenticated():
+        st.info("🔒 Sign in via the sidebar or 'Account & Login' tab to register and manage your household.")
 
     with st.form("household_registration_form"):
         col1, col2 = st.columns(2)
@@ -201,6 +228,8 @@ with tab1:
 # -------------------------------------------------------------
 with tab2:
     st.subheader(f"👥 {get_label('add_member', lang)}")
+    if not is_authenticated():
+        st.info("🔒 Sign in via the sidebar or 'Account & Login' tab to add members to your household.")
 
     default_hh_id = st.session_state.get('household_id', 1)
     hh_id_input = st.number_input("Household Database ID (from registration)", min_value=1, value=default_hh_id)
@@ -256,6 +285,8 @@ with tab2:
 # -------------------------------------------------------------
 with tab3:
     st.subheader(f"📢 {get_label('submit_issue', lang)}")
+    if not is_authenticated():
+        st.info("🔒 Sign in via the sidebar or 'Account & Login' tab to report an issue for your household.")
 
     hh_id_issue = st.number_input("Household Database ID", min_value=1, value=st.session_state.get('household_id', 1), key="issue_hh")
 
@@ -292,6 +323,8 @@ with tab3:
 # -------------------------------------------------------------
 with tab4:
     st.subheader("🔍 Search Household & Matched Schemes")
+    if not is_authenticated():
+        st.info("🔒 Sign in via the sidebar or 'Account & Login' tab to view your household records.")
 
     col_s1, col_s2 = st.columns([3, 1])
     with col_s1:
@@ -359,7 +392,8 @@ with tab5:
                 reg_email = st.text_input("Email", placeholder="e.g. santosh@example.com")
                 reg_phone = st.text_input("Mobile Number", placeholder="+919876543210")
                 reg_pwd = st.text_input("Password (min 6 chars)", type="password")
-                reg_role = st.selectbox("Role", ["Family Head", "Sarpanch", "Panchayat Admin"])
+                reg_role = "Family Head"
+                st.caption("Account Role: Family Head (Citizen)")
                 btn_reg = st.form_submit_button("Create Account", use_container_width=True)
 
                 if btn_reg:
