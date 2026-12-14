@@ -11,7 +11,7 @@ from utils import (
     display_warning,
     display_info
 )
-from shared_login import show_login_interface
+from shared_login import show_login_interface, register_resident_account
 from styles import apply_professional_styles
 
 # Configuration - Support environment variables for deployment
@@ -128,7 +128,7 @@ lang = st.sidebar.selectbox(
 # Render Authentication Box in sidebar
 # Unified login interface (shared for both portals)
 with st.sidebar:
-    show_login_interface()
+    show_login_interface(allow_signup=True, preferred_language=lang)
 
 def get_label(key: str, l: str = "en") -> str:
     return LABELS.get(l, LABELS["en"]).get(key, key)
@@ -377,6 +377,7 @@ with tab5:
                     if res and "access_token" in res:
                         st.session_state["auth_token"] = res["access_token"]
                         st.session_state["current_user"] = res["user"]
+                        st.session_state["user_role"] = res["user"].get("role", "Family Head")
                         st.success(f"Welcome back, {res['user']['full_name']}!")
                         st.rerun()
 
@@ -393,21 +394,11 @@ with tab5:
                 btn_reg = st.form_submit_button("Create Account", use_container_width=True)
 
                 if btn_reg:
-                    if not reg_name or not reg_uname or not reg_email or not reg_pwd:
-                        st.error("Please fill all required registration fields.")
-                    else:
-                        payload = {
-                            "full_name": reg_name,
-                            "username": reg_uname,
-                            "email": reg_email,
-                            "password": reg_pwd,
-                            "phone_number": reg_phone,
-                            "role": reg_role,
-                            "preferred_language": lang
-                        }
-                        res = post_api(API_BASE_URL, "auth/register", payload)
-                        if res and "access_token" in res:
-                            st.session_state["auth_token"] = res["access_token"]
-                            st.session_state["current_user"] = res["user"]
-                            st.success("Account created successfully!")
-                            st.rerun()
+                    register_resident_account(
+                        full_name=reg_name,
+                        username=reg_uname,
+                        email=reg_email,
+                        password=reg_pwd,
+                        phone_number=reg_phone,
+                        preferred_language=lang,
+                    )

@@ -593,3 +593,88 @@ def test_citizen_and_sarpanch_end_to_end_flow(client, db_session, auth_headers, 
     scheme_search = client.get("/api/v1/schemes/search?query=drinking+water+pipeline")
     assert scheme_search.status_code == 200
     assert len(scheme_search.json()["matched_schemes"]) >= 1
+
+
+def test_shared_login_resident_signup_helper_and_portal_wiring(monkeypatch):
+    """Sidebar registration validates inputs, forces Family Head role, and updates session state."""
+    fake_st = types.ModuleType("streamlit")
+    fake_st.secrets = {}
+    fake_st.session_state = {}
+    fake_st.errors = []
+    fake_st.successes = []
+    fake_st.error = lambda msg: fake_st.errors.append(msg)
+    fake_st.warning = lambda msg: None
+    fake_st.info = lambda msg: None
+    fake_st.success = lambda msg: fake_st.successes.append(msg)
+    fake_st.caption = lambda msg: None
+    fake_st.markdown = lambda *args, **kwargs: None
+    fake_st.rerun = lambda: None
+    fake_st.cache_data = lambda **kwargs: (lambda fn: fn)
+
+    class _NoopCtx:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    fake_st.spinner = lambda msg: _NoopCtx()
+
+    monkeypatch.setitem(sys.modules, "streamlit", fake_st)
+    utils_spec = importlib.util.spec_from_file_location("utils", REPO_ROOT / "frontend" / "utils.py")
+    fe_utils = importlib.util.module_from_spec(utils_spec)
+    monkeypatch.setitem(sys.modules, "utils", fe_utils)
+    utils_spec.loader.exec_module(fe_utils)
+
+    login_spec = importlib.util.spec_from_file_location("shared_login_test", REPO_ROOT / "frontend" / "shared_login.py")
+    shared_login = importlib.util.module_from_spec(login_spec)
+    login_spec.loader.exec_module(shared_login)
+
+    called_payloads = []
+
+    def _fake_post_api(base_url, endpoint, payload):
+        called_payloads.append((endpoint, payload))
+        return {
+            "access_token": "jwt-resident-token",
+            "token_type": "bearer",
+            "user": {
+                "id": 10,
+                "username": payload["username"],
+                "email": payload["email"],
+                "full_name": payload["full_name"],
+                "role": "Family Head",
+            },
+        }
+
+    monkeypatch.setattr(shared_login, "post_api", _fake_post_api)
+
+    # 1. Invalid inputs fail client-side without calling API
+    assert shared_login.register_resident_account("", "ab", "bademail", "123", "456") is False
+    assert shared_login.register_resident_account("Asha", "asha_p", "asha@example.com", "pass123", "different") is False
+    assert len(called_payloads) == 0
+    assert len(fake_st.errors) == 2
+
+    # 2. Valid signup calls auth/register strictly with role='Family Head'
+    ok = shared_login.register_resident_account(
+        full_name="Asha Patil",
+        username="Asha_P",
+        email="Asha@Example.com",
+        password="securepass12",
+        confirm_password="securepass12",
+        preferred_language="mr",
+    )
+    assert ok is True
+    assert len(called_payloads) == 1
+    endpoint, sent = called_payloads[0]
+    assert endpoint == "auth/register"
+    assert sent["role"] == "Family Head"
+    assert sent["username"] == "asha_p"
+    assert sent["email"] == "asha@example.com"
+    assert fake_st.session_state["auth_token"] == "jwt-resident-token"
+    assert fake_st.session_state["user_role"] == "Family Head"
+
+    # 3. Verify Family Portal enables sidebar signup while Sarpanch Dashboard keeps it disabled
+    family_src = (REPO_ROOT / "frontend" / "family_portal.py").read_text(encoding="utf-8")
+    sarpanch_src = (REPO_ROOT / "frontend" / "sarpanch_dashboard.py").read_text(encoding="utf-8")
+    assert "show_login_interface(allow_signup=True" in family_src
+    assert "allow_signup=True" not in sarpanch_src
