@@ -83,7 +83,6 @@ class UserResponse(BaseModel):
     email: str
     full_name: str
     role: UserRole
-    phone_number: Optional[str] = None
     preferred_language: str
     is_active: bool
     created_at: datetime
@@ -116,7 +115,6 @@ class HouseholdResponse(BaseModel):
     head_name: str
     head_age: int
     head_gender: str
-    contact_number: str
     address: str
     ward_id: int
     household_type: HouseholdType
@@ -189,7 +187,7 @@ class RecommendationResponse(BaseModel):
     evidence: dict
     affected_wards: List[int]
     affected_households: int
-    suggested_schemes: List[int]
+    suggested_schemes: List[str]
     estimated_cost: Optional[float]
     estimated_timeline: Optional[str]
     status: str

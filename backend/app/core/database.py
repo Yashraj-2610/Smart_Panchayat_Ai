@@ -20,6 +20,7 @@ from pathlib import Path
 
 def _normalize_database_url(url: str) -> str:
     """Normalize database URL for SQLAlchemy + Psycopg 3, Supabase SSL, and local SQLite paths."""
+    url = url.strip().strip('"').strip("'")
     if url.startswith("postgres://"):
         url = url.replace("postgres://", "postgresql+psycopg://", 1)
     elif url.startswith("postgresql://"):
@@ -137,7 +138,12 @@ def get_database_stats() -> dict:
                 result = conn.execute(text("SELECT COUNT(*) FROM sqlite_master WHERE type='table'"))
                 stats["table_count"] = result.scalar()
             else:
-                result = conn.execute(text("SELECT COUNT(*) FROM information_schema.tables"))
+                result = conn.execute(
+                    text(
+                        "SELECT COUNT(*) FROM information_schema.tables "
+                        "WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'"
+                    )
+                )
                 stats["table_count"] = result.scalar()
     except Exception as e:
         stats["error"] = str(e)

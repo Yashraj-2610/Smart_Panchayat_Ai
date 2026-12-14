@@ -12,7 +12,7 @@ def get_supported_languages():
     }
 
 @router.get("/translate/{key}")
-def translate_key(key: str, lang: str = Query("en", regex="^(en|hi|mr)$")):
+def translate_key(key: str, lang: str = Query("en", pattern="^(en|hi|mr)$")):
     """Translate a UI label key to the specified language"""
     return {
         "key": key,
@@ -21,7 +21,7 @@ def translate_key(key: str, lang: str = Query("en", regex="^(en|hi|mr)$")):
     }
 
 @router.post("/translate-dict")
-def translate_dictionary(data: dict, lang: str = Query("en", regex="^(en|hi|mr)$")):
+def translate_dictionary(data: dict, lang: str = Query("en", pattern="^(en|hi|mr)$")):
     """Translate dictionary keys to specified language"""
     return {
         "language": lang,

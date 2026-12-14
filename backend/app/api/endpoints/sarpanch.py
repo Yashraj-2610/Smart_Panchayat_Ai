@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from typing import List, Dict, Any, Optional
 from datetime import datetime
 from ...core.database import get_db
+from ...core.config import settings
 from ...core.auth_deps import get_optional_user, require_roles
 from ...models.user import User, UserRole
 from ...api.schemas import (
@@ -30,9 +31,9 @@ def get_dashboard_overview(db: Session = Depends(get_db)) -> Dict[str, Any]:
     ward_stats = AnalyticsService.get_ward_wise_analytics(db)
 
     return {
-        "village_name": "Alandi Gram Panchayat",
-        "district": "Pune",
-        "state": "Maharashtra",
+        "village_name": settings.VILLAGE_NAME,
+        "district": settings.DISTRICT,
+        "state": settings.STATE,
         "population_summary": population_stats,
         "issue_statistics": issue_stats,
         "ward_summary": ward_stats,
@@ -110,7 +111,7 @@ def generate_panchayat_report(db: Session = Depends(get_db)) -> Dict[str, Any]:
     return {
         "report_title": "Gram Panchayat Development Report",
         "generated_on": datetime.utcnow().strftime("%Y-%m-%d"),
-        "village": "Alandi Gram Panchayat",
+        "village": settings.VILLAGE_NAME,
         "population_statistics": population,
         "issue_statistics": issues,
         "ai_recommendations": recommendations,

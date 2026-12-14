@@ -52,29 +52,39 @@ SAMPLE_ISSUES = [
     ("Water", "Contaminated drinking water from community well", "Muddy water coming from well, 4 children reported diarrhea.", 18, IssuePriority.CRITICAL)
 ]
 
-def generate_demo_data():
+def generate_demo_data(allow_reset: bool = False):
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
 
     try:
-        print("Clearing old demo data...")
-        db.query(AIRecommendation).delete()
-        db.query(FamilyMember).delete()
-        db.query(Issue).delete()
-        db.query(Household).delete()
-        db.query(Ward).delete()
-        db.commit()
+        existing_households = db.query(Household).count()
+        if existing_households > 0:
+            if not allow_reset or os.getenv("ENVIRONMENT", "development").strip().lower() == "production":
+                print(
+                    f"Existing records found ({existing_households} households); "
+                    "skipping destructive wipe to protect operational data."
+                )
+                return {
+                    "skipped": True,
+                    "message": f"Skipped demo seeding: {existing_households} existing household(s) preserved.",
+                }
+            print("Resetting demo data (non-production explicit CLI reset)...")
+            db.query(AIRecommendation).delete()
+            db.query(FamilyMember).delete()
+            db.query(Issue).delete()
+            db.query(Household).delete()
+            db.query(Ward).delete()
+            db.commit()
 
-        print("1. Creating Wards...")
-        wards = []
-        for i in range(1, 7):
-            w = Ward(ward_number=i, ward_name=f"Ward {i} - Section {chr(64+i)}", population=0, total_households=0)
-            db.add(w)
-            wards.append(w)
-        db.commit()
-
-        # Reload wards with IDs
-        wards = db.query(Ward).all()
+        print("1. Ensuring Wards...")
+        wards = db.query(Ward).order_by(Ward.ward_number.asc()).all()
+        if not wards:
+            for i in range(1, 7):
+                w = Ward(ward_number=i, ward_name=f"Ward {i} - Section {chr(64+i)}", population=0, total_households=0)
+                db.add(w)
+                wards.append(w)
+            db.commit()
+            wards = db.query(Ward).order_by(Ward.ward_number.asc()).all()
 
         print("2. Seeding Government Schemes...")
         RAGService.seed_schemes(db)
@@ -82,7 +92,6 @@ def generate_demo_data():
         print("3. Generating Households & Family Members...")
         resident_user = db.query(User).filter(User.username == "resident").first()
         households = []
-        member_id_counter = 1000
 
         for i in range(1, 30):
             ward = random.choice(wards)
@@ -101,7 +110,7 @@ def generate_demo_data():
                 head_age=head_age,
                 head_gender=head_gender,
                 head_occupation=head_occ,
-                contact_number=f"+91{random.randint(7000000000, 9999999999)}",
+                contact_number="+910000000000",
                 address=f"House No. {random.randint(1, 200)}, Near {random.choice(['Temple', 'School', 'Chowk', 'Gram Panchayat', 'Water Tank'])}, Ward {ward.ward_number}",
                 ward_id=ward.id,
                 owner_user_id=resident_user.id if (i == 1 and resident_user) else None,
@@ -120,7 +129,7 @@ def generate_demo_data():
                 age=head_age,
                 gender=Gender.MALE if head_gender == "Male" else Gender.FEMALE,
                 relation_to_head="Self (Head)",
-                aadhar_number=str(random.randint(100000000000, 999999999999)),
+                aadhar_number=None,
                 education_level=random.choice(list(EducationLevel)),
                 occupation=head_occ,
                 is_employed=head_occ != "Unemployed",
@@ -143,7 +152,7 @@ def generate_demo_data():
                 age=head_age - random.randint(1, 5),
                 gender=spouse_gender,
                 relation_to_head="Spouse",
-                aadhar_number=str(random.randint(100000000000, 999999999999)),
+                aadhar_number=None,
                 education_level=random.choice(list(EducationLevel)),
                 occupation="Homemaker" if spouse_gender == Gender.FEMALE else "Farmer",
                 is_employed=random.random() > 0.5,
@@ -167,7 +176,7 @@ def generate_demo_data():
                     age=child_age,
                     gender=child_gender,
                     relation_to_head="Son" if child_gender == Gender.MALE else "Daughter",
-                    aadhar_number=str(random.randint(100000000000, 999999999999)),
+                    aadhar_number=None,
                     education_level=EducationLevel.PRIMARY if child_age < 12 else (EducationLevel.SECONDARY if child_age < 16 else EducationLevel.HIGHER_SECONDARY),
                     occupation="Student" if is_stud else ("None" if child_age < 5 else "Labourer"),
                     is_employed=False,
@@ -213,12 +222,18 @@ def generate_demo_data():
         print("\n=======================================================")
         print("[SUCCESS] SYNTHETIC DEMO DATA GENERATION COMPLETED SUCCESSFULLY!")
         print("=======================================================")
+        return {
+            "skipped": False,
+            "message": f"Seeded {len(households)} synthetic households and {len(SAMPLE_ISSUES)} sample issues.",
+        }
 
     except Exception as e:
         print(f"Error seeding data: {e}")
         db.rollback()
+        raise
     finally:
         db.close()
 
 if __name__ == "__main__":
-    generate_demo_data()
+    reset_flag = "--reset" in sys.argv
+    generate_demo_data(allow_reset=reset_flag)

@@ -8,12 +8,11 @@ from styles import (
     render_privacy_badge, render_role_badge, COLORS, PRIVACY_LEVELS, MEMBER_STATUS
 )
 from utils import (
-    fetch_api, post_api, is_authenticated, get_current_user_role,
+    API_BASE_URL, fetch_api, post_api, is_authenticated, get_current_user_role,
     render_auth_sidebar, logout_user
 )
 
-# Configuration
-API_BASE_URL = os.getenv("API_BASE_URL", "http://localhost:8000/api/v1")
+# Configuration resolved via utils.API_BASE_URL (supports Streamlit secrets & env vars)
 
 st.set_page_config(
     page_title="Smart Panchayat AI",

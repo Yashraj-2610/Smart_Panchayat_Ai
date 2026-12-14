@@ -5,6 +5,7 @@ from utils import (
     post_api,
     is_authenticated,
     get_current_user_role,
+    logout_user,
     render_privacy_badge,
     display_success,
     display_warning,
@@ -150,7 +151,7 @@ st.markdown("""
         <div style="text-align: right; background: rgba(255,255,255,0.12); padding: 10px 16px; border-radius: 12px; backdrop-filter: blur(8px);">
             <div style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.85;">Citizen Services</div>
             <div style="font-size: 15px; font-weight: 700; color: #FBBF24;">● Active & Protected</div>
-            <div style="font-size: 10px; opacity: 0.85; margin-top: 1px;">Aadhaar Data Masked</div>
+            <div style="font-size: 10px; opacity: 0.85; margin-top: 1px;">No Aadhaar Stored</div>
         </div>
     </div>
 </div>
@@ -252,7 +253,7 @@ with tab2:
                 ["Illiterate", "Primary", "Secondary", "Higher Secondary", "Graduate", "Postgraduate"]
             )
             m_occupation = st.text_input("Occupation", placeholder="e.g. Homemaker / Student")
-            aadhar_num = st.text_input(f"🔒 {get_label('aadhar', lang)}", max_chars=12, placeholder="12 digits e.g. 123456789012")
+            st.caption("🛡️ Privacy-First: Members are tracked via synthetic system IDs (no Aadhaar stored).")
             is_student = st.checkbox("Currently a Student")
             is_employed = st.checkbox("Currently Employed")
 
@@ -273,9 +274,6 @@ with tab2:
                     "is_employed": is_employed,
                     "has_health_issues": False
                 }
-                if aadhar_num and len(aadhar_num.strip()) == 12:
-                    payload["aadhar_number"] = aadhar_num.strip()
-
                 res = post_api(API_BASE_URL, f"household/{hh_id_input}/members", payload)
                 if res and "id" in res:
                     st.success(f"✅ Family member **{member_name}** added successfully!")
@@ -360,9 +358,7 @@ with tab5:
         st.success(f"Logged in as: **{user.get('full_name')}** ({user.get('email')})")
         st.info(f"Role: `{user.get('role')}` | Username: `{user.get('username')}`")
         if st.button("Log Out"):
-            st.session_state["auth_token"] = None
-            st.session_state["current_user"] = None
-            st.rerun()
+            logout_user()
     else:
         col_login, col_register = st.columns(2)
 

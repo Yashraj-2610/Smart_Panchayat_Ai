@@ -5,7 +5,7 @@ services:
     region: singapore
     plan: free
     buildCommand: pip install -r backend/requirements.txt
-    startCommand: uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT
+    startCommand: python backend/init_db.py && uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     envVars:
       - key: DATABASE_URL
@@ -14,6 +14,8 @@ services:
         generateValue: true
       - key: SEED_API_KEY
         generateValue: true
+      - key: DEFAULT_SARPANCH_PASSWORD
+        sync: false
       - key: ENVIRONMENT
         value: production
       - key: DEBUG

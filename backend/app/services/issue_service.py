@@ -1,9 +1,10 @@
 import uuid
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from ..models.issue import Issue, IssueCategory, IssueStatus, IssuePriority
 from ..models.household import Household
 from ..api.schemas import IssueCreate
-from fastapi import HTTPException
+from fastapi import HTTPException, status
 
 class IssueService:
     @staticmethod
@@ -24,22 +25,35 @@ class IssueService:
         elif issue_in.affected_count and issue_in.affected_count > 10:
             priority = IssuePriority.HIGH
 
-        issue = Issue(
-            issue_id=IssueService.generate_issue_id(issue_in.category.value),
-            household_id=household_id,
-            category=IssueCategory(issue_in.category.value),
-            title=issue_in.title,
-            description=issue_in.description,
-            status=IssueStatus.SUBMITTED,
-            priority=priority,
-            affected_count=issue_in.affected_count,
-            language=issue_in.language
-        )
+        try:
+            issue = Issue(
+                issue_id=IssueService.generate_issue_id(issue_in.category.value),
+                household_id=household_id,
+                category=IssueCategory(issue_in.category.value),
+                title=issue_in.title,
+                description=issue_in.description,
+                status=IssueStatus.SUBMITTED,
+                priority=priority,
+                affected_count=issue_in.affected_count,
+                language=issue_in.language
+            )
 
-        db.add(issue)
-        db.commit()
-        db.refresh(issue)
-        return issue
+            db.add(issue)
+            db.commit()
+            db.refresh(issue)
+            return issue
+        except IntegrityError:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Issue could not be created due to conflicting data."
+            )
+        except SQLAlchemyError:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Failed to create issue."
+            )
 
     @staticmethod
     def get_all_issues(db: Session, skip: int = 0, limit: int = 100):

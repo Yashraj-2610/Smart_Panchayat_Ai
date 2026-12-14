@@ -109,12 +109,22 @@ class RAGService:
     ]
 
     @staticmethod
+    def _resolve_scheme_category(category_str: str) -> SchemeCategory:
+        """Map scheme category text to SchemeCategory enum by value or name."""
+        normalized = category_str.strip()
+        for member in SchemeCategory:
+            if member.value.lower() == normalized.lower() or member.name.lower() == normalized.lower():
+                return member
+        enum_key = normalized.upper().replace(" & ", "_").replace(" ", "_")
+        return getattr(SchemeCategory, enum_key, SchemeCategory.SOCIAL_WELFARE)
+
+    @staticmethod
     def seed_schemes(db: Session):
         """Seed the database with standard government schemes if not already present"""
         for scheme_data in RAGService.GOVERNMENT_SCHEMES_DATA:
             existing = db.query(Scheme).filter(Scheme.scheme_id == scheme_data["scheme_id"]).first()
             if not existing:
-                category_enum = getattr(SchemeCategory, scheme_data["category"].upper().replace(" & ", "_").replace(" ", "_"), SchemeCategory.SOCIAL_WELFARE)
+                category_enum = RAGService._resolve_scheme_category(scheme_data["category"])
                 level_enum = SchemeLevel.CENTRAL if scheme_data["level"] == "Central" else SchemeLevel.STATE
 
                 scheme = Scheme(

@@ -21,7 +21,7 @@ def get_api_base_url() -> str:
     if not url:
         url = os.getenv("API_BASE_URL", "http://localhost:8000/api/v1")
 
-    url = str(url).strip().rstrip("/")
+    url = str(url).strip().strip('"').strip("'").rstrip("/")
     if not url.startswith(("http://", "https://")):
         scheme = "http://" if url.startswith(("localhost", "127.0.0.1")) else "https://"
         url = f"{scheme}{url}"
@@ -76,8 +76,8 @@ def get_current_user_role() -> Optional[str]:
 
 def logout_user():
     """Clear user session state on logout"""
-    st.session_state["auth_token"] = None
-    st.session_state["current_user"] = None
+    for key in ("auth_token", "current_user", "user_role", "household_id", "household_code", "agent_analysis"):
+        st.session_state.pop(key, None)
     st.success("Logged out successfully!")
     st.rerun()
 
@@ -102,33 +102,62 @@ def retry_with_backoff(max_retries=3, backoff_factor=2):
     return decorator
 
 
+def _request_with_retry(method: str, url: str, timeout: int, max_retries: int = 4, **kwargs) -> requests.Response:
+    """Execute HTTP request with bounded backoff for Render cold starts (~60s).
+
+    Retries only transient network errors, timeouts, and 502/503/504 responses.
+    Non-recoverable client/auth errors (400, 401, 403, 404, 422) fail immediately.
+    """
+    backoff_schedule = (2, 4, 8)
+    last_exc = None
+    for attempt in range(max_retries):
+        try:
+            response = requests.request(method, url, timeout=timeout, **kwargs)
+            if response.status_code in (502, 503, 504) and attempt < max_retries - 1:
+                delay = backoff_schedule[min(attempt, len(backoff_schedule) - 1)]
+                time.sleep(delay)
+                continue
+            response.raise_for_status()
+            return response
+        except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as exc:
+            last_exc = exc
+            if attempt < max_retries - 1:
+                delay = backoff_schedule[min(attempt, len(backoff_schedule) - 1)]
+                time.sleep(delay)
+                continue
+            raise
+    if last_exc:
+        raise last_exc
+
+
 @st.cache_data(ttl=180)  # Cache for 3 minutes
 def fetch_api_cached(base_url: str, endpoint: str) -> Optional[Dict[Any, Any]]:
     """Fetch data from API with caching"""
     return fetch_api(base_url, endpoint)
 
 
-@retry_with_backoff(max_retries=3)
-def fetch_api(base_url: str, endpoint: str, timeout: int = 40) -> Optional[Dict[Any, Any]]:
+def fetch_api(base_url: str, endpoint: str, timeout: int = 20) -> Optional[Dict[Any, Any]]:
     """
-    Fetch data from API with authentication token and retry logic
+    Fetch data from API with authentication token and bounded cold-start retries
     """
     try:
-        response = requests.get(
+        response = _request_with_retry(
+            "GET",
             f"{base_url}/{endpoint}",
             timeout=timeout,
-            headers=get_auth_headers()
+            max_retries=4,
+            headers=get_auth_headers(),
         )
-        response.raise_for_status()
         return response.json()
 
     except requests.exceptions.ConnectionError:
         st.error("⚠️ Cannot connect to server. Please check if the backend is running.")
-        st.info("💡 Render free tier service may take 30-60s to wake up. Please wait and refresh.")
+        st.info("💡 Render free tier service may take up to ~60s to wake up from sleep. Please wait a moment and retry.")
         return None
 
     except requests.exceptions.Timeout:
-        st.error("⏱️ Request timed out. The server is taking too long to respond.")
+        st.error("⏱️ Request timed out. The server is taking longer than expected to respond.")
+        st.info("💡 Render free tier service may still be waking up (~60s cold start). Please retry in a few seconds.")
         return None
 
     except requests.exceptions.HTTPError as e:
@@ -149,27 +178,29 @@ def fetch_api(base_url: str, endpoint: str, timeout: int = 40) -> Optional[Dict[
         return None
 
 
-@retry_with_backoff(max_retries=2)
-def post_api(base_url: str, endpoint: str, data: Dict, timeout: int = 45) -> Optional[Dict[Any, Any]]:
+def post_api(base_url: str, endpoint: str, data: Dict, timeout: int = 20) -> Optional[Dict[Any, Any]]:
     """
-    POST data to API with authentication token and retry logic
+    POST data to API with authentication token and bounded cold-start retries
     """
     try:
-        response = requests.post(
+        response = _request_with_retry(
+            "POST",
             f"{base_url}/{endpoint}",
-            json=data,
             timeout=timeout,
-            headers=get_auth_headers()
+            max_retries=4,
+            json=data,
+            headers=get_auth_headers(),
         )
-        response.raise_for_status()
         return response.json()
 
     except requests.exceptions.ConnectionError:
         st.error("⚠️ Cannot connect to server. Please check if the backend is running.")
+        st.info("💡 Render free tier service may take up to ~60s to wake up from sleep. Please wait a moment and retry.")
         return None
 
     except requests.exceptions.Timeout:
-        st.error("⏱️ Request timed out. Please try again.")
+        st.error("⏱️ Request timed out. Please retry in a few seconds.")
+        st.info("💡 Render free tier service may still be waking up (~60s cold start).")
         return None
 
     except requests.exceptions.HTTPError as e:
@@ -241,4 +272,4 @@ def render_auth_sidebar(base_url: str):
 
 def render_privacy_badge():
     """Render standard privacy protection notice"""
-    st.info("🔒 **End-to-End Privacy Enabled**: Aadhaar, phone numbers, and financial records are AES-encrypted and masked in compliance with data protection standards.")
+    st.info("🔒 **Privacy-First Design**: No Aadhaar numbers are collected or stored; contact phone numbers are omitted from API responses and access is protected by RBAC.")

@@ -1,6 +1,33 @@
 import os
+import secrets
+import logging
+from pathlib import Path
+from dotenv import load_dotenv
 from pydantic_settings import BaseSettings
 from typing import List, Optional
+
+# Load .env from repo root and backend/ without overriding cloud/process environment variables
+_ROOT_DIR = Path(__file__).resolve().parent.parent.parent.parent
+load_dotenv(_ROOT_DIR / ".env", override=False)
+load_dotenv(_ROOT_DIR / "backend" / ".env", override=False)
+
+_logger = logging.getLogger(__name__)
+
+
+def _resolve_secret_key() -> str:
+    """Resolve SECRET_KEY from environment, generating an ephemeral dev key only outside production."""
+    env_secret = os.getenv("SECRET_KEY", "").strip()
+    if env_secret:
+        return env_secret
+
+    environment = os.getenv("ENVIRONMENT", "development").strip().lower()
+    if environment == "production":
+        return ""
+
+    _logger.warning(
+        "SECRET_KEY is not set; using an ephemeral key for non-production runtime."
+    )
+    return secrets.token_hex(32)
 
 
 class Settings(BaseSettings):
@@ -12,10 +39,7 @@ class Settings(BaseSettings):
     DATABASE_URL: str = os.getenv("DATABASE_URL", "sqlite:///./smart_panchayat.db")
 
     # Security
-    SECRET_KEY: str = os.getenv(
-        "SECRET_KEY",
-        "super-secret-key-for-smart-panchayat-2026"
-    )
+    SECRET_KEY: str = _resolve_secret_key()
     ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "10080"))
 
     # AI & Multi-Agent
