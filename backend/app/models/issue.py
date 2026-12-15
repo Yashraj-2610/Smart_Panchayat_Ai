@@ -40,6 +40,8 @@ class Issue(Base):
     priority = Column(Enum(IssuePriority), default=IssuePriority.MEDIUM)
     affected_count = Column(Integer, default=1)
     language = Column(String(5), default="en")
+    assigned_to = Column(String(200), nullable=True)
+    resolution_notes = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     resolved_at = Column(DateTime, nullable=True)
@@ -47,3 +49,10 @@ class Issue(Base):
     # Relationships
     household = relationship("Household", back_populates="issues")
     recommendations = relationship("AIRecommendation", back_populates="issue")
+    updates = relationship(
+        "IssueUpdate",
+        back_populates="issue",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="IssueUpdate.created_at, IssueUpdate.id",
+    )

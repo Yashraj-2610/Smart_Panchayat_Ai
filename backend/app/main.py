@@ -8,8 +8,15 @@ from typing import Optional
 import hmac
 import os
 import logging
-from .core.database import Base, engine, SessionLocal, check_database_health, get_database_stats
-from .core.config import settings
+from .core.database import (
+    Base,
+    engine,
+    SessionLocal,
+    check_database_health,
+    get_database_stats,
+    validate_current_database_target,
+)
+from .core.config import settings, validate_allowed_origins
 from .core.middleware import RateLimitMiddleware, RequestLoggingMiddleware, add_error_handlers, add_request_id_middleware
 from .core.security import hash_password
 from .core.auth_deps import require_roles
@@ -85,6 +92,33 @@ def _ensure_household_owner_column():
         )
         raise RuntimeError(
             "Startup aborted: required database migration for households.owner_user_id failed."
+        ) from exc
+
+
+def _ensure_issue_tracking_columns():
+    """Add optional grievance-tracking columns to legacy databases (idempotent, additive only)."""
+    try:
+        inspector = inspect(engine)
+        if "issues" not in inspector.get_table_names():
+            return
+
+        existing = {c["name"] for c in inspector.get_columns("issues")}
+        additions = {"assigned_to": "VARCHAR(200)", "resolution_notes": "TEXT"}
+        for column, sql_type in additions.items():
+            if column in existing:
+                continue
+            with engine.begin() as conn:
+                if engine.dialect.name == "postgresql":
+                    conn.execute(
+                        text(f"ALTER TABLE issues ADD COLUMN IF NOT EXISTS {column} {sql_type}")
+                    )
+                else:
+                    conn.execute(text(f"ALTER TABLE issues ADD COLUMN {column} {sql_type}"))
+            logger.info(f"[OK] Added issues.{column} column")
+    except Exception as exc:
+        logger.critical(f"FATAL: Database migration failed for issue tracking columns: {exc}", exc_info=True)
+        raise RuntimeError(
+            "Startup aborted: required database migration for grievance tracking failed."
         ) from exc
 
 
@@ -201,11 +235,18 @@ def init_default_users(db=None):
 def initialize_application_database():
     """Run full idempotent schema creation, migrations, reference data seeding, and health check."""
     validate_production_secret_key(settings.ENVIRONMENT, settings.SECRET_KEY)
+    validate_allowed_origins(settings.ALLOWED_ORIGINS, settings.ENVIRONMENT)
     logger.info(f"Initializing Smart Panchayat AI v{settings.PROJECT_VERSION} ({settings.ENVIRONMENT})")
     logger.info(f"Database dialect: {'sqlite' if 'sqlite' in settings.DATABASE_URL else 'postgresql'}")
 
+    # Re-check the target immediately before schema creation and migration.
+    # The import-time check can be stale if the environment changed at runtime.
+    target = validate_current_database_target()
+    logger.info(f"Database target: {target.describe()}")
+
     Base.metadata.create_all(bind=engine)
     _ensure_household_owner_column()
+    _ensure_issue_tracking_columns()
 
     health = check_database_health()
     if not health["connected"]:
@@ -247,11 +288,18 @@ app.add_middleware(RequestLoggingMiddleware)
 # Add global error handlers
 add_error_handlers(app)
 
-# Configure CORS middleware from settings.ALLOWED_ORIGINS
-origins = [o.strip() for o in settings.ALLOWED_ORIGINS.split(",") if o.strip()]
+# Configure CORS middleware from settings.ALLOWED_ORIGINS.
+# Production rejects wildcards, paths and local hosts before the app starts.
+origins = validate_allowed_origins(settings.ALLOWED_ORIGINS, settings.ENVIRONMENT)
 
 if settings.ENVIRONMENT.lower() == "development":
-    for dev_origin in ["http://localhost:8501", "http://localhost:8502", "http://localhost:8000"]:
+    for dev_origin in [
+        "http://localhost:3000",
+        "http://localhost:5173",
+        "http://localhost:8000",
+        "http://localhost:8501",
+        "http://localhost:8502",
+    ]:
         if dev_origin not in origins:
             origins.append(dev_origin)
 

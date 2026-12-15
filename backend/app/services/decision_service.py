@@ -82,8 +82,10 @@ class DecisionSupportService:
                 affected_wards=[issue.household.ward_id],
                 affected_households=issue.affected_count,
                 suggested_schemes=[s["scheme_id"] for s in relevant_schemes],
-                estimated_cost=50000.0 if issue.category.value in ["Water", "Road & Infrastructure"] else 15000.0,
-                estimated_timeline="2 to 4 weeks",
+                # No cost or timeline is invented: these stay empty until an official
+                # enters a validated estimate for the proposal.
+                estimated_cost=None,
+                estimated_timeline=None,
                 agent_analysis={"orchestrator_summary": analysis.get("summary")},
                 status=RecommendationStatus.GENERATED,
                 language=issue.language
@@ -97,20 +99,35 @@ class DecisionSupportService:
 
     @staticmethod
     def get_recommendations_summary(db: Session) -> Dict[str, Any]:
-        recs = db.query(AIRecommendation).all()
+        recs = db.query(AIRecommendation).order_by(AIRecommendation.priority_score.desc()).all()
+        recommendations = []
+        for r in recs:
+            issue = r.issue
+            household = issue.household if issue else None
+            ward = household.ward if household else None
+            recommendations.append({
+                "id": r.id,
+                "recommendation_id": r.recommendation_id,
+                "issue_id": r.issue_id,
+                "issue_code": issue.issue_id if issue else None,
+                "issue_title": issue.title if issue else None,
+                "category": issue.category.value if issue and issue.category else None,
+                "issue_status": issue.status.value if issue and issue.status else None,
+                "ward_id": household.ward_id if household else None,
+                "ward_number": ward.ward_number if ward else None,
+                "priority_score": r.priority_score,
+                "recommendation_text": r.recommendation_text,
+                "evidence": r.evidence,
+                "affected_households": r.affected_households,
+                "affected_wards": r.affected_wards,
+                "suggested_schemes": r.suggested_schemes or [],
+                "estimated_cost": r.estimated_cost,
+                "estimated_timeline": r.estimated_timeline,
+                "status": r.status.value,
+                "created_at": str(r.created_at)
+            })
         return {
-            "total_recommendations": len(recs),
-            "high_priority_count": sum(1 for r in recs if r.priority_score >= 75),
-            "recommendations": [
-                {
-                    "id": r.id,
-                    "recommendation_id": r.recommendation_id,
-                    "issue_id": r.issue_id,
-                    "priority_score": r.priority_score,
-                    "recommendation_text": r.recommendation_text,
-                    "evidence": r.evidence,
-                    "status": r.status.value,
-                    "created_at": str(r.created_at)
-                } for r in recs
-            ]
+            "total_recommendations": len(recommendations),
+            "high_priority_count": sum(1 for r in recommendations if r["priority_score"] >= 75),
+            "recommendations": recommendations,
         }

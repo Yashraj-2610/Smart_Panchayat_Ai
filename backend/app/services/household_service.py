@@ -161,3 +161,21 @@ class HouseholdService:
     @staticmethod
     def get_households_by_owner(db: Session, owner_user_id: int) -> List[Household]:
         return db.query(Household).filter(Household.owner_user_id == owner_user_id).all()
+
+    @staticmethod
+    def update_household(db: Session, household_id: int, household_in: HouseholdUpdate) -> Household:
+        household = HouseholdService.get_household_by_id(db, household_id)
+        for field in ("head_name", "contact_number", "address", "annual_income"):
+            value = getattr(household_in, field)
+            if value is not None:
+                setattr(household, field, value)
+        try:
+            db.commit()
+            db.refresh(household)
+            return household
+        except SQLAlchemyError:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Failed to update household details."
+            )

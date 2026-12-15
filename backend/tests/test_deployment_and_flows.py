@@ -166,8 +166,10 @@ def test_init_db_script_succeeds_and_fails_nonzero_on_error(tmp_path):
     fresh_db = tmp_path / "fresh_init.db"
     env = os.environ.copy()
     env["DATABASE_URL"] = f"sqlite:///{fresh_db.as_posix()}"
-    env["ENVIRONMENT"] = "production"
+    # SQLite is allowed only outside staging and production.
+    env["ENVIRONMENT"] = "development"
     env["SECRET_KEY"] = "b" * 64
+    env["ALLOWED_ORIGINS"] = "https://smart-panchayat-web.onrender.com"
     env["DEFAULT_SARPANCH_PASSWORD"] = "SarpanchInitPass!2026"
 
     ok_proc = subprocess.run(

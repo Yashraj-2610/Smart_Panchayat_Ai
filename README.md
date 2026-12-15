@@ -24,6 +24,36 @@ The Smart Panchayat AI System is a comprehensive decision support platform that 
 
 ---
 
+## 🖥️ Web Application (Primary Interface)
+
+`web/` contains the production-style resident and administration portals:
+**React 19 + TypeScript + Vite + Tailwind CSS**.
+
+| Portal | Route | Users |
+| --- | --- | --- |
+| Resident services | `/app` | Family Head accounts |
+| Panchayat administration | `/admin` | Sarpanch, Panchayat Admin, System Admin |
+
+Run locally against the FastAPI backend:
+
+```bash
+cd web
+npm install
+npm run dev        # http://localhost:3000, proxies /api to localhost:8000
+```
+
+Build for static hosting:
+
+```bash
+cd web && npm run build
+```
+
+Set `VITE_API_BASE_URL=https://<backend>.onrender.com/api/v1` for a deployed build.
+See [web/README.md](web/README.md) for details. The Streamlit portals remain available
+as a fallback until the web app is verified in production.
+
+---
+
 ## 🏗️ System Architecture
 
 ```
@@ -120,7 +150,9 @@ smart-panchayat-ai/
 
 ## 🔧 Recent Upgrades (Phase 1)
 
-1. **Database Migration**: Enhanced connection pooling (SQLite + PostgreSQL support), database health checks
+1. **Web frontend**: React + TypeScript resident and administration portals in `web/`
+2. **Grievance lifecycle**: status timeline, assignment and resolution notes
+3. **Database Migration**: Enhanced connection pooling (SQLite + PostgreSQL support), database health checks
 2. **Security Enhancements**: Rate limiting middleware, enhanced audit logging, request ID tracking
 3. **Configuration**: `.env.example` with production settings, rate limit settings, CORS configuration
 4. **Testing Framework**: Pytest fixtures, test database setup, authentication tests

@@ -10,6 +10,7 @@ from typing import Optional
 import logging
 
 from .config import settings
+from .db_guard import DatabaseTarget, validate_database_target
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +70,28 @@ def _build_engine(database_url: str):
     engine = create_engine(database_url, **engine_config)
     return engine
 
+
+def validate_current_database_target() -> DatabaseTarget:
+    """Validate the configured database target before any engine is built.
+
+    Raises DatabaseTargetError when staging or production has no explicit
+    DATABASE_URL, when the host is not the pinned host, or when the Supabase
+    project reference is forbidden. No connection is opened here.
+    """
+    return validate_database_target(
+        settings.DATABASE_URL,
+        settings.ENVIRONMENT,
+        expected_host=settings.EXPECTED_DATABASE_HOST,
+        expected_project_ref=settings.EXPECTED_SUPABASE_PROJECT_REF,
+        forbidden_hosts=settings.FORBIDDEN_DATABASE_HOSTS,
+        forbidden_refs=settings.FORBIDDEN_SUPABASE_PROJECT_REFS,
+        database_url_set=settings.DATABASE_URL_SET,
+    )
+
+
+# Fail at import time, before an engine exists, when the target is not allowed.
+DATABASE_TARGET = validate_current_database_target()
+logger.info("Database target: %s", DATABASE_TARGET.describe())
 
 # Create engine with settings
 DATABASE_URL = _normalize_database_url(settings.DATABASE_URL)

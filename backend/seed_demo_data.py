@@ -18,6 +18,7 @@ if "backend.app.core.database" in sys.modules:
     from backend.app.models.household import Household, HouseholdType
     from backend.app.models.family_member import FamilyMember, Gender, EducationLevel
     from backend.app.models.issue import Issue, IssueCategory, IssueStatus, IssuePriority
+    from backend.app.models.issue_update import IssueUpdate
     from backend.app.models.recommendation import AIRecommendation
     from backend.app.services.rag_service import RAGService
     from backend.app.services.decision_service import DecisionSupportService
@@ -29,6 +30,7 @@ else:
     from app.models.household import Household, HouseholdType
     from app.models.family_member import FamilyMember, Gender, EducationLevel
     from app.models.issue import Issue, IssueCategory, IssueStatus, IssuePriority
+    from app.models.issue_update import IssueUpdate
     from app.models.recommendation import AIRecommendation
     from app.services.rag_service import RAGService
     from app.services.decision_service import DecisionSupportService
@@ -52,6 +54,21 @@ SAMPLE_ISSUES = [
     ("Water", "Contaminated drinking water from community well", "Muddy water coming from well, 4 children reported diarrhea.", 18, IssuePriority.CRITICAL)
 ]
 
+def reset_demo_data(db):
+    """Delete synthetic demo rows in foreign-key order (children before parents).
+
+    issue_updates must go before issues: PostgreSQL enforces the foreign key,
+    while SQLite does not by default.
+    """
+    db.query(AIRecommendation).delete()
+    db.query(IssueUpdate).delete()
+    db.query(FamilyMember).delete()
+    db.query(Issue).delete()
+    db.query(Household).delete()
+    db.query(Ward).delete()
+    db.commit()
+
+
 def generate_demo_data(allow_reset: bool = False):
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
@@ -69,12 +86,7 @@ def generate_demo_data(allow_reset: bool = False):
                     "message": f"Skipped demo seeding: {existing_households} existing household(s) preserved.",
                 }
             print("Resetting demo data (non-production explicit CLI reset)...")
-            db.query(AIRecommendation).delete()
-            db.query(FamilyMember).delete()
-            db.query(Issue).delete()
-            db.query(Household).delete()
-            db.query(Ward).delete()
-            db.commit()
+            reset_demo_data(db)
 
         print("1. Ensuring Wards...")
         wards = db.query(Ward).order_by(Ward.ward_number.asc()).all()

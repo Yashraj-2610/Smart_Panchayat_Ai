@@ -1,7 +1,23 @@
-from pydantic import BaseModel, EmailStr, Field
+import re
+from pydantic import BaseModel, EmailStr, Field, field_validator
 from typing import Optional, List
 from datetime import datetime, date
 from enum import Enum
+
+# Phone values must fit the VARCHAR(15) columns in users and households.
+_PHONE_RE = re.compile(r"^\+?[0-9]{10,15}$")
+
+
+def _normalise_phone(value: Optional[str]) -> Optional[str]:
+    """Strip separators and reject values that do not fit the database column."""
+    if value is None:
+        return None
+    cleaned = re.sub(r"[\s\-().]", "", value.strip())
+    if not cleaned:
+        return None
+    if len(cleaned) > 15 or not _PHONE_RE.match(cleaned):
+        raise ValueError("Enter 10 to 15 digits, optionally starting with +.")
+    return cleaned
 
 # Enums
 class UserRole(str, Enum):
@@ -55,6 +71,11 @@ class UserCreate(BaseModel):
     phone_number: Optional[str] = None
     preferred_language: str = "mr"
 
+    @field_validator("phone_number")
+    @classmethod
+    def _validate_phone(cls, value: Optional[str]) -> Optional[str]:
+        return _normalise_phone(value)
+
 class LoginRequest(BaseModel):
     username_or_email: str
     password: str
@@ -96,18 +117,31 @@ class HouseholdCreate(BaseModel):
     head_age: int = Field(..., ge=18, le=120)
     head_gender: str
     head_occupation: Optional[str] = None
-    contact_number: str = Field(..., pattern=r"^\+?[0-9]{10,15}$")
+    contact_number: str = Field(..., max_length=20)
     address: str
     ward_id: int
     household_type: HouseholdType = HouseholdType.APL
     annual_income: Optional[float] = None
     ration_card_number: Optional[str] = None
 
+    @field_validator("contact_number")
+    @classmethod
+    def _validate_contact_number(cls, value: str) -> str:
+        cleaned = _normalise_phone(value)
+        if not cleaned:
+            raise ValueError("Contact number is required.")
+        return cleaned
+
 class HouseholdUpdate(BaseModel):
     head_name: Optional[str] = None
     contact_number: Optional[str] = None
     address: Optional[str] = None
     annual_income: Optional[float] = None
+
+    @field_validator("contact_number")
+    @classmethod
+    def _validate_contact_number(cls, value: Optional[str]) -> Optional[str]:
+        return _normalise_phone(value)
 
 class HouseholdResponse(BaseModel):
     id: int
@@ -160,6 +194,12 @@ class IssueCreate(BaseModel):
     description: str = Field(..., min_length=10)
     affected_count: int = Field(default=1, ge=1)
     language: str = "en"
+
+
+class IssueUpdateRequest(BaseModel):
+    status: Optional[IssueStatus] = None
+    note: Optional[str] = Field(None, max_length=2000)
+    assigned_to: Optional[str] = Field(None, max_length=200)
 
 class IssueResponse(BaseModel):
     id: int
@@ -222,6 +262,7 @@ class PopulationAnalytics(BaseModel):
 
 class WardAnalytics(BaseModel):
     ward_id: int
+    ward_number: int
     ward_name: str
     population: int
     households: int
@@ -237,16 +278,55 @@ class DomainAnalytics(BaseModel):
     avg_resolution_time: Optional[float]
 
 # Scheme Schemas
+class ProfileUpdate(BaseModel):
+    full_name: Optional[str] = Field(None, min_length=2, max_length=100)
+    phone_number: Optional[str] = Field(None, max_length=20)
+    preferred_language: Optional[str] = Field(None, pattern="^(en|hi|mr)$")
+
+    @field_validator("phone_number")
+    @classmethod
+    def _validate_phone(cls, value: Optional[str]) -> Optional[str]:
+        return _normalise_phone(value)
+
+
 class SchemeResponse(BaseModel):
     id: int
     scheme_id: str
     name: str
+    name_hindi: Optional[str] = None
+    name_marathi: Optional[str] = None
     category: str
     level: str
     description: str
     eligibility_criteria: Optional[str]
     benefits: Optional[str]
+    application_process: Optional[str] = None
     official_link: Optional[str]
 
     class Config:
         from_attributes = True
+
+
+class GramSabhaMeetingCreate(BaseModel):
+    title: str = Field(..., min_length=3, max_length=300)
+    meeting_date: date
+    agenda: List[str] = Field(default_factory=list)
+    decisions: Optional[str] = None
+    action_items: List[dict] = Field(default_factory=list)
+
+
+class GramSabhaMeetingUpdate(BaseModel):
+    title: Optional[str] = Field(None, min_length=3, max_length=300)
+    meeting_date: Optional[date] = None
+    status: Optional[str] = Field(None, pattern="^(Scheduled|Completed|Cancelled)$")
+    agenda: Optional[List[str]] = None
+    decisions: Optional[str] = None
+    action_items: Optional[List[dict]] = None
+
+
+class RecommendationStatusUpdate(BaseModel):
+    status: str
+
+
+class UserActiveUpdate(BaseModel):
+    is_active: bool

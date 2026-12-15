@@ -29,6 +29,7 @@ from ..schemas import (
     LoginRequest,
     TokenResponse,
     AuditLogResponse,
+    ProfileUpdate,
     UserRole as SchemaUserRole
 )
 
@@ -184,6 +185,35 @@ def get_current_user_profile(
     current_user: User = Depends(get_current_active_user)
 ):
     """Get current authenticated user's profile"""
+    return current_user
+
+
+@router.patch("/me", response_model=UserResponse)
+def update_own_profile(
+    payload: ProfileUpdate,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """Update the authenticated user's own display name, phone number or language."""
+    if payload.full_name is not None:
+        current_user.full_name = payload.full_name.strip()
+    if payload.phone_number is not None:
+        current_user.phone_number = payload.phone_number.strip() or None
+    if payload.preferred_language is not None:
+        current_user.preferred_language = payload.preferred_language
+
+    db.commit()
+    db.refresh(current_user)
+
+    log_audit_event(
+        db=db,
+        actor_id=current_user.id,
+        actor_role=current_user.role.value,
+        action="PROFILE_UPDATED",
+        resource_type="User",
+        resource_id=str(current_user.id),
+        details={"fields": [key for key, value in payload.model_dump().items() if value is not None]},
+    )
     return current_user
 
 

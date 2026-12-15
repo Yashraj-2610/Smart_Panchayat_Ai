@@ -10,7 +10,7 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
+/lib/
 lib64/
 parts/
 sdist/
@@ -38,9 +38,10 @@ env/
 *.sqlite
 *.sqlite3
 
-# Environment variables
+# Environment variables (all variants, at every level; templates stay trackable)
 .env
-.env.local
+.env.*
+!.env.example
 
 # Logs
 *.log
@@ -52,6 +53,16 @@ desktop.ini
 
 # Streamlit
 .streamlit/
+
+# React frontend
+web/node_modules/
+web/dist/
+web/.vite/
+
+# Review artefacts and local evidence (not part of the application)
+.review*/
+screenshots/
+report/
 
 # Jupyter Notebook
 .ipynb_checkpoints

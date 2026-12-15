@@ -1,0 +1,94 @@
+# Staging blueprint for Smart Panchayat AI.
+#
+# This file declares ONLY the two staging services. It must never contain a
+# production service name or a production database URL. Do not sync
+# render.yaml; that file describes the production services.
+#
+# Branch is pinned to the feature branch. Set every `sync: false` value in the
+# Render dashboard. Never put a real value in this file.
+
+services:
+  - type: web
+    name: panchayat-backend-staging
+    runtime: python
+    region: singapore
+    plan: free
+    branch: freebuff/7ba6ea8cc07da6c9c7007833
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: python backend/init_db.py && uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      # Staging database only. Never the production database.
+      - key: DATABASE_URL
+        sync: false
+      # Strict guards: production mode rejects weak secrets, wildcard CORS and
+      # demo seeding, and requires the pinned database target below.
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "False"
+      # Database target guard (backend/app/core/db_guard.py).
+      # Startup fails when the host of DATABASE_URL differs from
+      # EXPECTED_DATABASE_HOST. Supabase pooler hosts are shared by many
+      # projects, so the staging project reference is pinned as well.
+      - key: EXPECTED_DATABASE_HOST
+        sync: false
+      - key: EXPECTED_SUPABASE_PROJECT_REF
+        sync: false
+      # Production project reference. Always refused, in every environment.
+      - key: FORBIDDEN_SUPABASE_PROJECT_REFS
+        sync: false
+      # Exact staging frontend origin, comma-separated, no wildcard.
+      # Example: https://smart-panchayat-web-staging.onrender.com
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: SEED_API_KEY
+        generateValue: true
+      - key: DEFAULT_SARPANCH_PASSWORD
+        sync: false
+      - key: VILLAGE_NAME
+        value: Alandi Gram Panchayat
+      - key: DISTRICT
+        value: Pune
+      - key: STATE
+        value: Maharashtra
+
+  # React + TypeScript resident and administration portals.
+  # VITE_API_BASE_URL is required at build time. The build fails when it is
+  # missing, not absolute, not https, or does not end with /api/v1.
+  - type: web
+    name: smart-panchayat-web-staging
+    runtime: static
+    branch: freebuff/7ba6ea8cc07da6c9c7007833
+    buildCommand: cd web && npm ci && npm run build
+    staticPublishPath: web/dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'self' https://*.onrender.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: Permissions-Policy
+        value: "camera=(), microphone=(), geolocation=()"
+      - path: /*
+        name: Strict-Transport-Security
+        value: max-age=31536000; includeSubDomains
+    envVars:
+      # Build time only. Example:
+      # https://panchayat-backend-staging.onrender.com/api/v1
+      - key: VITE_API_BASE_URL
+        sync: false

@@ -180,8 +180,9 @@ class MultiAgentOrchestrator:
 
         # Daily issue trend for past N days
         daily_trends = []
+        today = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
         for i in range(days):
-            date = datetime.utcnow() - timedelta(days=i)
+            date = today - timedelta(days=i)
             count = db.query(func.count(Issue.id)).filter(
                 Issue.created_at >= date,
                 Issue.created_at < date + timedelta(days=1)
